@@ -1,0 +1,93 @@
+name: resilient-support-pipeline
+
+services:
+  nats:
+    image: nats:2.10.29-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:14269/"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:0.6.8
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  ollama-pull:
+    image: ollama/ollama:0.6.8
+    env_file: .env
+    environment:
+      OLLAMA_HOST: ollama:11434
+    depends_on:
+      ollama:
+        condition: service_started
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        for attempt in $$(seq 1 60); do
+          if ollama list >/dev/null 2>&1; then
+            exec ollama pull "$${OLLAMA_MODEL}"
+          fi
+          sleep 1
+        done
+        echo "Ollama did not become ready" >&2
+        exit 1
+
+  ingest:
+    build:
+      context: .
+      dockerfile: services/ingest/Dockerfile
+    env_file: .env
+    ports:
+      - "3000:3000"
+    depends_on:
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  ai-worker:
+    build:
+      context: .
+      dockerfile: services/ai-worker/Dockerfile
+    env_file: .env
+    depends_on:
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    stop_grace_period: 40s
+
+volumes:
+  nats-data:
+  ollama-data:
