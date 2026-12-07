@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dlq": "tsx dlq.ts"
+    "dlq": "tsx dlq.ts",
+    "loadgen": "tsx loadgen.ts",
+    "verify": "tsx verify.ts"
   },
   "dependencies": {
     "@nats-io/jetstream": "3.4.0",

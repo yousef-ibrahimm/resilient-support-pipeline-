@@ -1,15 +1,7 @@
-import { jetstream, jetstreamManager, type StoredMsg } from "@nats-io/jetstream";
+import { jetstream, jetstreamManager } from "@nats-io/jetstream";
 import { connect, headers } from "@nats-io/transport-node";
 import { DLQ_SUBJECT, INBOUND_SUBJECT, SUPPORT_STREAM } from "@resilient-support/common/stream-setup";
-
-function messageId(message: StoredMsg): string | null {
-  try {
-    const body = message.json<{ id?: unknown }>();
-    return typeof body?.id === "string" && body.id.length ? body.id : null;
-  } catch {
-    return null;
-  }
-}
+import { bodyId, storedMessages } from "./stored-messages.js";
 
 async function run(): Promise<void> {
   const [command, seqArg, ...extra] = process.argv.slice(2);
@@ -24,29 +16,24 @@ async function run(): Promise<void> {
     const manager = await jetstreamManager(nc);
     if (list) {
       const { state } = await manager.streams.info(SUPPORT_STREAM);
-      let nextSeq = state.first_seq;
-      while (nextSeq <= state.last_seq) {
-        const query = { seq: nextSeq, next_by_subj: DLQ_SUBJECT };
-        const message = await manager.streams.getMessage(SUPPORT_STREAM, query);
-        if (!message || message.seq > state.last_seq) break;
-        if (message.subject !== DLQ_SUBJECT) throw new Error("JetStream did not filter by DLQ subject");
+      for await (const message of storedMessages(manager, DLQ_SUBJECT, state.first_seq, state.last_seq)) {
         console.log(JSON.stringify({
           seq: message.seq,
-          id: messageId(message),
+          id: bodyId(message),
           "x-error": message.header.get("x-error"),
           "x-attempts": message.header.get("x-attempts"),
         }));
-        nextSeq = message.seq + 1;
       }
       return;
     }
 
     const message = await manager.streams.getMessage(SUPPORT_STREAM, { seq });
     if (!message || message.subject !== DLQ_SUBJECT) throw new Error(`No DLQ message at sequence ${seq}`);
-    const id = messageId(message);
+    const id = bodyId(message);
     if (!id) throw new Error(`DLQ message ${seq} has no original id to use for replay`);
 
     const replayHeaders = headers();
+    replayHeaders.set("x-replayed-dlq-seq", String(seq));
     for (const key of ["traceparent", "tracestate"]) {
       const value = message.header.get(key);
       if (value) replayHeaders.set(key, value);
