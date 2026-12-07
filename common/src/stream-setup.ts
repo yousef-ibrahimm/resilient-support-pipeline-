@@ -11,7 +11,10 @@ import { nanos } from "@nats-io/transport-node";
 export const SUPPORT_STREAM = "SUPPORT";
 export const INBOUND_SUBJECT = "support.inbound";
 export const REPLIES_SUBJECT = "support.replies";
+export const ESCALATION_SUBJECT = "support.escalation";
+export const DLQ_SUBJECT = "support.dlq";
 export const WORKER_CONSUMER = "ai-worker";
+export const ESCALATION_CONSUMER = "escalation";
 
 async function ensureResource(
   lookup: () => Promise<unknown>,
@@ -38,7 +41,7 @@ export function ensureStream(manager: JetStreamManager): Promise<void> {
     () => manager.streams.info(SUPPORT_STREAM),
     () => manager.streams.add({
       name: SUPPORT_STREAM,
-      subjects: [INBOUND_SUBJECT, REPLIES_SUBJECT, "support.escalation", "support.dlq"],
+      subjects: [INBOUND_SUBJECT, REPLIES_SUBJECT, ESCALATION_SUBJECT, DLQ_SUBJECT],
       storage: StorageType.File,
       retention: RetentionPolicy.Limits,
       duplicate_window: nanos(2 * 60 * 1000),
@@ -48,16 +51,33 @@ export function ensureStream(manager: JetStreamManager): Promise<void> {
   );
 }
 
-export function ensureConsumer(manager: JetStreamManager): Promise<void> {
-  return ensureResource(
-    () => manager.consumers.info(SUPPORT_STREAM, WORKER_CONSUMER),
+export async function ensureConsumer(manager: JetStreamManager, maxDeliver = 5): Promise<void> {
+  await ensureResource(
+    async () => {
+      const { config } = await manager.consumers.info(SUPPORT_STREAM, WORKER_CONSUMER);
+      if (config.max_deliver !== maxDeliver) {
+        await manager.consumers.update(SUPPORT_STREAM, WORKER_CONSUMER, { max_deliver: maxDeliver });
+      }
+    },
     () => manager.consumers.add(SUPPORT_STREAM, {
       durable_name: WORKER_CONSUMER,
       filter_subject: INBOUND_SUBJECT,
       ack_policy: AckPolicy.Explicit,
       ack_wait: nanos(60 * 1000),
-      max_deliver: 5,
+      max_deliver: maxDeliver,
       max_ack_pending: 10,
+    }),
+    JetStreamApiCodes.ConsumerNotFound,
+  );
+}
+
+export function ensureEscalationConsumer(manager: JetStreamManager): Promise<void> {
+  return ensureResource(
+    () => manager.consumers.info(SUPPORT_STREAM, ESCALATION_CONSUMER),
+    () => manager.consumers.add(SUPPORT_STREAM, {
+      durable_name: ESCALATION_CONSUMER,
+      filter_subject: ESCALATION_SUBJECT,
+      ack_policy: AckPolicy.Explicit,
     }),
     JetStreamApiCodes.ConsumerNotFound,
   );

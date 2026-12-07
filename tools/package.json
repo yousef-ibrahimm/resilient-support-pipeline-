@@ -1,0 +1,15 @@
+{
+  "name": "@resilient-support/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dlq": "tsx dlq.ts"
+  },
+  "dependencies": {
+    "@nats-io/jetstream": "3.4.0",
+    "@nats-io/transport-node": "3.4.0",
+    "@resilient-support/common": "0.0.0"
+  }
+}

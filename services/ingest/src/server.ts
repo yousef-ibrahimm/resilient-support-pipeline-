@@ -5,22 +5,10 @@ import { connectNats } from "@resilient-support/common/nats";
 import { ensureStream, INBOUND_SUBJECT } from "@resilient-support/common/stream-setup";
 import { injectContext } from "@resilient-support/common/tracing";
 import type { InboundMessage } from "@resilient-support/common/types";
+import { inboundMessageSchema } from "@resilient-support/common/validation";
 import Fastify from "fastify";
 
 const tracer = trace.getTracer("ingest");
-const webhookSchema = {
-  body: {
-    type: "object",
-    required: ["id", "from", "text", "timestamp"],
-    additionalProperties: false,
-    properties: {
-      id: { type: "string", minLength: 1 },
-      from: { type: "string", minLength: 1 },
-      text: { type: "string", minLength: 1 },
-      timestamp: { type: "string", format: "date-time" },
-    },
-  },
-};
 
 export async function run(): Promise<void> {
   const app = Fastify({
@@ -44,7 +32,7 @@ export async function run(): Promise<void> {
 
     app.post<{ Body: InboundMessage }>(
       "/webhook",
-      { schema: webhookSchema },
+      { schema: { body: inboundMessageSchema } },
       async (request, reply) => {
         const message = request.body;
         return tracer.startActiveSpan("ingest.publish", { kind: SpanKind.PRODUCER }, async (span) => {
