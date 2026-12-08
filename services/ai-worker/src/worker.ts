@@ -136,7 +136,7 @@ export async function run(): Promise<void> {
 
   const shutdown = new AbortController();
   let processing: Promise<void> | undefined;
-  const nc = await connectNats(async () => {
+  const nc = await connectNats("ai-worker", async () => {
     shutdown.abort();
     await processing;
   });

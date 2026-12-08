@@ -15,7 +15,7 @@ export async function run(): Promise<void> {
     logger: true,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
-  const nc = await connectNats(() => app.close());
+  const nc = await connectNats("ingest", () => app.close());
 
   try {
     await ensureStream(await jetstreamManager(nc));

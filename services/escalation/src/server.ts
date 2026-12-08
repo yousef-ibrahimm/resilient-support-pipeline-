@@ -48,7 +48,7 @@ export async function run(): Promise<void> {
   let stopping = false;
   let messages: ConsumerMessages | undefined;
   let processing: Promise<void> | undefined;
-  const nc = await connectNats(async () => {
+  const nc = await connectNats("escalation", async () => {
     stopping = true;
     messages?.stop();
     await Promise.all([app.close(), processing]);

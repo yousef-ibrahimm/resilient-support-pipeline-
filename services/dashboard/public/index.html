@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Pipeline · Live</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --card: #ffffff;
+    --ink: #111827;
+    --ink-2: #4b5563;
+    --ink-3: #9ca3af;
+    --line: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --ok: #059669;
+    --ok-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --bad: #dc2626;
+    --bad-soft: #fef2f2;
+    --wait: #2563eb;
+    --wait-soft: #eff6ff;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 28px;
+    background: rgba(255, 255, 255, .85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, #6366f1, #4338ca);
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px;
+  }
+  .brand h1 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
+  .brand p { margin: 0; font-size: 12px; color: var(--ink-2); }
+  .health { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 500;
+    background: #f3f4f6; color: var(--ink-2);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+  .chip.up .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(5, 150, 105, .15); }
+  .chip.down { background: var(--bad-soft); color: var(--bad); }
+  .chip.down .dot { background: var(--bad); animation: pulse 1s infinite; }
+  .btn-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; font-weight: 500; font-size: 13px; color: var(--ink);
+  }
+  .btn-link:hover { background: #f9fafb; text-decoration: none; }
+
+  main { padding: 24px 28px 48px; max-width: 1480px; margin: 0 auto; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .card-h {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .card-h h2 { font-size: 14px; margin: 0; }
+  .card-h .sub { color: var(--ink-3); font-size: 12px; }
+  .card-b { padding: 16px 18px; }
+
+  /* Pipeline */
+  .pipeline { padding: 22px 22px 18px; }
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr 44px 1.1fr 44px 1.3fr 44px 1.1fr;
+    align-items: center;
+  }
+  .node {
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    background: #fff; min-height: 112px; position: relative;
+    transition: border-color .2s, background .2s;
+  }
+  .node .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--ink-3); font-weight: 600;
+  }
+  .node .name { font-weight: 600; margin-top: 2px; }
+  .node .big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .node .small { color: var(--ink-2); font-size: 12px; }
+  .node.down { border-color: #fecaca; background: var(--bad-soft); }
+  .node.down .name { color: var(--bad); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 11px; color: var(--ink-2); }
+  .arrow { height: 2px; margin: 0 6px; position: relative; background: var(--line); overflow: hidden; }
+  .arrow::after {
+    content: ""; position: absolute; right: -1px; top: -4px;
+    border: 5px solid transparent; border-left: 6px solid var(--line); border-right: 0;
+  }
+  .arrow.live {
+    background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 14px);
+    background-size: 28px 2px; animation: flow .6s linear infinite;
+  }
+  .outcomes { display: grid; gap: 8px; }
+  .outcome {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+  }
+  .outcome b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .outcome.ok { background: var(--ok-soft); border-color: #a7f3d0; }
+  .outcome.warn { background: var(--warn-soft); border-color: #fde68a; }
+  .outcome.bad { background: var(--bad-soft); border-color: #fecaca; }
+  .outcome span { font-size: 13px; font-weight: 500; }
+
+  .guarantee {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    margin-top: 18px; padding: 12px 16px; border-radius: 10px;
+    background: #f9fafb; border: 1px solid var(--line);
+  }
+  .guarantee .verdict {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 700; padding: 4px 10px; border-radius: 8px;
+  }
+  .verdict.pass { background: var(--ok-soft); color: var(--ok); }
+  .verdict.progress { background: var(--wait-soft); color: var(--wait); }
+  .verdict.fail { background: var(--bad-soft); color: var(--bad); }
+  .guarantee .m { color: var(--ink-2); }
+  .guarantee .m b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .guarantee .note { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+  .side { display: grid; gap: 20px; }
+
+  label.f { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 6px; }
+  input[type=text], textarea, select {
+    width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
+    background: #fff; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: #a5b4fc; box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { resize: vertical; min-height: 76px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+  .preset {
+    border: 1px dashed #d1d5db; background: #fff; border-radius: 999px;
+    padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--ink-2);
+  }
+  .preset:hover { border-color: var(--accent); color: var(--accent); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 9px 14px; border-radius: 9px; border: 1px solid transparent;
+    background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+    transition: filter .15s, transform .05s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn.danger { background: var(--bad); }
+  .btn.block { width: 100%; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button {
+    flex: 1; padding: 7px 0; border: 0; background: #fff; cursor: pointer;
+    font-weight: 500; font-size: 13px; border-right: 1px solid var(--line);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .chaos-item { padding: 12px 0; border-top: 1px solid var(--line); }
+  .chaos-item:first-child { border-top: 0; padding-top: 0; }
+  .chaos-item h3 { font-size: 13px; margin: 0 0 3px; }
+  .chaos-item p { margin: 0 0 8px; color: var(--ink-2); font-size: 12px; }
+  .cmd {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 7px 8px 7px 11px;
+    font: 12px var(--mono);
+  }
+  .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
+  .cmd button {
+    border: 0; background: #1e293b; color: #cbd5e1; border-radius: 6px;
+    padding: 3px 8px; font-size: 11px; cursor: pointer;
+  }
+  .cmd button:hover { background: #334155; }
+
+  /* Messages */
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    border: 0; background: transparent; padding: 6px 10px; border-radius: 8px;
+    font-weight: 500; color: var(--ink-2); cursor: pointer; font-size: 13px;
+  }
+  .tab:hover { background: #f3f4f6; }
+  .tab.on { background: var(--ink); color: #fff; }
+  .tab .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .search { margin-left: auto; width: 220px; }
+  .search input { padding: 6px 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--ink-3); font-weight: 600; padding: 10px 18px; border-bottom: 1px solid var(--line);
+    background: #fafafa; position: sticky; top: 0;
+  }
+  td { padding: 11px 18px; border-bottom: 1px solid #f1f2f4; vertical-align: top; }
+  tbody tr { cursor: pointer; transition: background .1s; }
+  tbody tr:hover { background: #fafaff; }
+  tbody tr.fresh { animation: fresh 1.2s ease-out; }
+  .table-wrap { max-height: 640px; overflow: auto; border-radius: 0 0 var(--radius) var(--radius); }
+  .msg-text { max-width: 420px; }
+  .msg-text .t { font-weight: 500; }
+  .msg-text .r { color: var(--ink-2); font-size: 12.5px; margin-top: 3px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .id { font: 12px var(--mono); color: var(--ink-2); }
+  .muted { color: var(--ink-3); font-size: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.replied { background: var(--ok-soft); color: var(--ok); }
+  .badge.escalated { background: var(--warn-soft); color: var(--warn); }
+  .badge.dlq { background: var(--bad-soft); color: var(--bad); }
+  .badge.pending { background: var(--wait-soft); color: var(--wait); }
+  .badge.pending::before { animation: pulse 1s infinite; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 5px;
+    background: #f3f4f6; color: var(--ink-2); margin-left: 6px; font-weight: 500;
+  }
+  .empty { padding: 48px 18px; text-align: center; color: var(--ink-3); }
+  .empty b { display: block; color: var(--ink-2); font-size: 15px; margin-bottom: 4px; }
+
+  .case { padding: 12px 18px; border-bottom: 1px solid #f1f2f4; display: grid; gap: 3px; }
+  .case .top { display: flex; gap: 8px; align-items: center; }
+
+  /* Drawer */
+  .scrim { position: fixed; inset: 0; background: rgba(17, 24, 39, .25); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 21;
+    background: #fff; border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0, 0, 0, .08);
+    transform: translateX(100%); transition: transform .25s ease; display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: none; }
+  .drawer .head { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: start; }
+  .drawer .head .x { margin-left: auto; border: 0; background: #f3f4f6; border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-size: 16px; }
+  .drawer .body { padding: 20px 22px; overflow: auto; display: grid; gap: 18px; }
+  .section-t { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; margin-bottom: 6px; }
+  .bubble { padding: 11px 13px; border-radius: 12px; background: #f3f4f6; white-space: pre-wrap; }
+  .bubble.reply { background: var(--accent-soft); }
+  .bubble.err { background: var(--bad-soft); color: var(--bad); font: 12px var(--mono); }
+  .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+  .timeline li { position: relative; padding: 0 0 14px 24px; }
+  .timeline li::before {
+    content: ""; position: absolute; left: 1px; top: 4px; width: 12px; height: 12px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--ink-3);
+  }
+  .timeline li.inbound::before { border-color: var(--wait); }
+  .timeline li.replies::before { border-color: var(--ok); background: var(--ok); }
+  .timeline li.escalation::before { border-color: var(--warn); background: var(--warn); }
+  .timeline li.dlq::before { border-color: var(--bad); background: var(--bad); }
+  .timeline .what { font-weight: 600; }
+  .timeline .when { color: var(--ink-3); font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 13px; }
+  .kv dt { color: var(--ink-3); }
+  .kv dd { margin: 0; word-break: break-all; }
+
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 20px);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-weight: 500; opacity: 0; transition: all .2s; z-index: 30; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .banner {
+    display: none; margin-bottom: 16px; padding: 10px 14px; border-radius: 10px;
+    background: var(--bad-soft); color: var(--bad); border: 1px solid #fecaca; font-weight: 500;
+  }
+  .banner.show { display: block; }
+
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes flow { to { background-position: 28px 0; } }
+  @keyframes fresh { from { background: #eef2ff; } to { background: transparent; } }
+
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; gap: 10px; }
+    .arrow { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark">S</div>
+    <div>
+      <h1>Support Pipeline</h1>
+      <p>Live view of every accepted message</p>
+    </div>
+  </div>
+  <div class="health" id="health"></div>
+  <a class="btn-link" id="jaegerLink" href="http://localhost:16686" target="_blank" rel="noopener">Traces ↗</a>
+</header>
+
+<main>
+  <div class="banner" id="banner">Lost connection to the dashboard service. Retrying…</div>
+
+  <section class="card pipeline">
+    <div class="flow">
+      <div class="node" id="nodeIngest">
+        <div class="label">Webhook</div>
+        <div class="name">Ingest</div>
+        <div class="big" id="vAccepted">0</div>
+        <div class="small">accepted (HTTP 202 after disk write)</div>
+      </div>
+      <div class="arrow" id="a1"></div>
+      <div class="node">
+        <div class="label">JetStream</div>
+        <div class="name">support.inbound</div>
+        <div class="big" id="vQueued">0</div>
+        <div class="small">waiting for the worker</div>
+      </div>
+      <div class="arrow" id="a2"></div>
+      <div class="node" id="nodeWorker">
+        <div class="label">Consumer</div>
+        <div class="name" id="workerName">AI worker</div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="vInFlight">0</div><div class="k">in flight</div></div>
+          <div class="stat"><div class="v" id="vRedelivered">0</div><div class="k">redelivered</div></div>
+          <div class="stat"><div class="v" id="vProcessed">0</div><div class="k">processed</div></div>
+        </div>
+        <div class="small" id="workerNote" style="margin-top:8px"></div>
+      </div>
+      <div class="arrow" id="a3"></div>
+      <div class="outcomes">
+        <div class="outcome ok"><span>Replied</span><b id="vReplied">0</b></div>
+        <div class="outcome warn"><span>Escalated</span><b id="vEscalated">0</b></div>
+        <div class="outcome bad"><span>Dead letter</span><b id="vDlq">0</b></div>
+      </div>
+    </div>
+
+    <div class="guarantee">
+      <span class="verdict progress" id="verdict">Waiting for messages</span>
+      <span class="m">Accepted <b id="gAccepted">0</b></span>
+      <span class="m">Finished <b id="gSettled">0</b></span>
+      <span class="m">In progress <b id="gOpen">0</b></span>
+      <span class="m">Duplicates <b id="gDup">0</b></span>
+      <span class="note">Counts the messages visible in this view. Run tools/verify.ts for the formal check.</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <div class="side">
+      <section class="card">
+        <div class="card-h"><h2>Send a customer message</h2></div>
+        <div class="card-b">
+          <label class="f" for="from">From</label>
+          <input type="text" id="from" value="customer@example.test">
+          <div style="height:12px"></div>
+          <label class="f" for="text">Message</label>
+          <textarea id="text" placeholder="Type a question…">How can I change my shipping address?</textarea>
+          <div class="presets">
+            <button class="preset" data-text="When will my order arrive?">Order status</button>
+            <button class="preset" data-text="What is your return policy?">Returns</button>
+            <button class="preset" data-text="I want a refund for my broken order.">Refund → escalates</button>
+            <button class="preset" data-text="Please let me talk to a human.">Human → escalates</button>
+          </div>
+          <button class="btn block" id="sendBtn">Send message</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Load test</h2><span class="sub">through the real webhook</span></div>
+        <div class="card-b">
+          <label class="f">Messages</label>
+          <div class="seg" id="burstCount">
+            <button data-v="10">10</button><button data-v="50" class="on">50</button><button data-v="200">200</button>
+          </div>
+          <div style="height:12px"></div>
+          <label class="f">Escalation share</label>
+          <div class="seg" id="burstRatio">
+            <button data-v="0">0%</button><button data-v="0.1" class="on">10%</button><button data-v="0.3">30%</button>
+          </div>
+          <div style="height:14px"></div>
+          <button class="btn block" id="burstBtn">Send burst</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Break things</h2><span class="sub">run in a terminal</span></div>
+        <div class="card-b">
+          <div class="chaos-item">
+            <h3>Kill the AI worker</h3>
+            <p>Start a burst, then SIGKILL the worker. Messages it was holding come back after the 60 s ack timeout.</p>
+            <div class="cmd"><code>docker compose kill -s SIGKILL ai-worker</code><button data-copy>Copy</button></div>
+            <div class="cmd"><code>docker compose start ai-worker</code><button data-copy>Copy</button></div>
+          </div>
+          <div class="chaos-item">
+            <h3>Take the model offline</h3>
+            <p>The breaker opens and retries back off (2, 5, 15, 30 s). After 5 attempts a message goes to the dead letter queue, where you can replay it.</p>
+            <div class="cmd"><code>docker compose stop ollama</code><button data-copy>Copy</button></div>
+            <div class="cmd"><code>docker compose start ollama</code><button data-copy>Copy</button></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-h">
+        <div class="tabs" id="tabs">
+          <button class="tab on" data-f="all">All<span class="n" id="nAll">0</span></button>
+          <button class="tab" data-f="pending">In progress<span class="n" id="nPending">0</span></button>
+          <button class="tab" data-f="replied">Replied<span class="n" id="nReplied">0</span></button>
+          <button class="tab" data-f="escalated">Escalated<span class="n" id="nEscalated">0</span></button>
+          <button class="tab" data-f="dlq">Dead letter<span class="n" id="nDlq">0</span></button>
+          <button class="tab" data-f="cases">Cases<span class="n" id="nCases">0</span></button>
+        </div>
+        <div class="search"><input type="text" id="search" placeholder="Search id or text"></div>
+      </div>
+      <div class="table-wrap" id="listWrap"></div>
+    </section>
+  </div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  const ago = (iso) => {
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+  };
+  const subjectKind = { "support.inbound": "inbound", "support.replies": "replies", "support.escalation": "escalation", "support.dlq": "dlq" };
+  const statusOf = { replies: "replied", escalation: "escalated", dlq: "dlq" };
+  const statusLabel = { replied: "Replied", escalated: "Escalated", dlq: "Dead letter", pending: "In progress" };
+
+  let jaeger = "http://localhost:16686";
+  const messages = new Map();   // id -> { id, events[], ... }
+  let filter = "all";
+  let query = "";
+  let openId = null;
+  let lastState = null;
+  let cases = [];
+  let dirty = true;
+  let seenIds = new Set();
+
+  // ---------- data ----------
+  function ingest(e) {
+    if (!e.id) return;
+    let m = messages.get(e.id);
+    if (!m) { m = { id: e.id, events: [], firstSeq: e.seq }; messages.set(e.id, m); }
+    m.events.push(e);
+    m.lastSeq = e.seq;
+    if (!m.traceId && e.traceId) m.traceId = e.traceId;
+    if (e.text && !m.text) m.text = e.text;
+    if (e.from && !m.from) m.from = e.from;
+    dirty = true;
+  }
+
+  function derive(m) {
+    let lastInbound = -1;
+    m.events.forEach((e, i) => { if (subjectKind[e.subject] === "inbound") lastInbound = i; });
+    m.accepted = lastInbound >= 0;
+    const firstInbound = m.events.find((e) => subjectKind[e.subject] === "inbound");
+    m.acceptedAt = firstInbound?.time;
+    // Outcomes after the latest inbound copy. A DLQ replay is a new inbound copy, so its
+    // earlier dead letter no longer counts as the current outcome.
+    const outcomes = m.events.slice(lastInbound + 1).filter((e) => statusOf[subjectKind[e.subject]]);
+    const latest = outcomes.at(-1);
+    m.status = latest ? statusOf[subjectKind[latest.subject]] : "pending";
+    m.outcome = latest;
+    m.duplicate = m.accepted && outcomes.length > 1;
+    m.replays = m.events.filter((e) => subjectKind[e.subject] === "inbound").length - 1;
+    m.settledMs = latest && m.acceptedAt ? new Date(latest.time) - new Date(m.acceptedAt) : null;
+    return m;
+  }
+
+  // ---------- rendering ----------
+  function setText(id, v) { const el = $(id); const s = String(v); if (el.textContent !== s) el.textContent = s; }
+
+  function renderState(s) {
+    lastState = s;
+    const svc = s.services;
+    const chips = [
+      ["NATS", svc.nats], ["Ingest", svc.ingest], ["AI worker", svc.aiWorker], ["Ollama", svc.ollama], ["Escalation", svc.escalation],
+    ];
+    $("health").innerHTML = chips.map(([n, ok]) =>
+      `<span class="chip ${ok === null ? "" : ok ? "up" : "down"}"><span class="dot"></span>${n}${ok === false ? " down" : ""}</span>`).join("");
+
+    setText("vAccepted", s.stream.inbound);
+    setText("vReplied", s.stream.replies);
+    setText("vEscalated", s.stream.escalations);
+    setText("vDlq", s.stream.dlq);
+    const w = s.worker || { pending: 0, inFlight: 0, redelivered: 0 };
+    setText("vQueued", w.pending);
+    setText("vInFlight", w.inFlight);
+    setText("vRedelivered", w.redelivered);
+    setText("vProcessed", s.kv.processed);
+
+    const workerDown = svc.aiWorker === false;
+    $("nodeWorker").classList.toggle("down", workerDown);
+    $("workerName").textContent = workerDown ? "AI worker · offline" : "AI worker";
+    let note = "";
+    if (workerDown) note = w.inFlight
+      ? `${w.inFlight} unacknowledged. JetStream redelivers them ${s.worker?.ackWaitSeconds || 60}s after delivery.`
+      : "Messages are kept in JetStream until the worker returns.";
+    else if (svc.ollama === false) note = "Ollama is unreachable. Retries are scheduled with backoff.";
+    else if (w.inFlight || w.pending) note = "Processing…";
+    else note = "Idle, waiting for messages";
+    setText("workerNote", note);
+
+    const busy = (w.pending + w.inFlight) > 0;
+    $("a1").classList.toggle("live", busy);
+    $("a2").classList.toggle("live", busy && !workerDown);
+    $("a3").classList.toggle("live", w.inFlight > 0 && !workerDown);
+  }
+
+  function renderGuarantee(all) {
+    const accepted = all.filter((m) => m.accepted);
+    const open = accepted.filter((m) => m.status === "pending").length;
+    const dup = accepted.filter((m) => m.duplicate).length;
+    setText("gAccepted", accepted.length);
+    setText("gSettled", accepted.length - open);
+    setText("gOpen", open);
+    setText("gDup", dup);
+    const v = $("verdict");
+    if (!accepted.length) { v.className = "verdict progress"; v.textContent = "Waiting for messages"; }
+    else if (dup) { v.className = "verdict fail"; v.textContent = `✕ ${dup} duplicate outcome${dup > 1 ? "s" : ""}`; }
+    else if (open) { v.className = "verdict progress"; v.textContent = `● ${open} still in progress`; }
+    else { v.className = "verdict pass"; v.textContent = "✓ Every accepted message has one outcome"; }
+  }
+
+  function rowHtml(m, isNew) {
+    let detail = "";
+    if (m.status === "replied") detail = `<div class="r">↳ ${esc(m.outcome.reply)}</div>`;
+    else if (m.status === "escalated") detail = `<div class="r">↳ Sent to a person (keyword match)</div>`;
+    else if (m.status === "dlq") detail = `<div class="r" style="color:var(--bad)">↳ ${esc(m.outcome.error || "failed")} · ${m.outcome.attempts || "?"} attempts</div>`;
+    else {
+      const offline = lastState?.services.aiWorker === false;
+      detail = `<div class="r">Waiting ${m.acceptedAt ? ago(m.acceptedAt) : ""}${offline ? " · worker offline, message is stored" : ""}</div>`;
+    }
+    const tags = (m.replays > 0 ? `<span class="tag">replayed</span>` : "") + (m.duplicate ? `<span class="tag" style="color:var(--bad)">duplicate</span>` : "");
+    return `<tr data-id="${esc(m.id)}" class="${isNew ? "fresh" : ""}">
+      <td><span class="badge ${m.status}">${statusLabel[m.status]}</span></td>
+      <td class="msg-text"><div class="t">${esc(m.text || "(no text)")}${tags}</div>${detail}</td>
+      <td><div class="id">${esc(m.id.length > 26 ? m.id.slice(0, 12) + "…" + m.id.slice(-10) : m.id)}</div><div class="muted">${esc(m.from || "")}</div></td>
+      <td class="muted" style="white-space:nowrap">${fmtTime(m.acceptedAt)}${m.settledMs != null ? `<br>${(m.settledMs / 1000).toFixed(1)}s` : ""}</td>
+      <td>${m.traceId ? `<a href="${jaeger}/trace/${m.traceId}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Trace ↗</a>` : ""}</td>
+    </tr>`;
+  }
+
+  function renderList() {
+    const all = [...messages.values()].map(derive);
+    const counts = { all: all.length, pending: 0, replied: 0, escalated: 0, dlq: 0 };
+    for (const m of all) counts[m.status]++;
+    setText("nAll", counts.all); setText("nPending", counts.pending); setText("nReplied", counts.replied);
+    setText("nEscalated", counts.escalated); setText("nDlq", counts.dlq); setText("nCases", cases.length);
+    renderGuarantee(all);
+
+    const wrap = $("listWrap");
+    if (filter === "cases") { renderCases(wrap); return; }
+
+    const q = query.toLowerCase();
+    const rows = all
+      .filter((m) => filter === "all" || m.status === filter)
+      .filter((m) => !q || m.id.toLowerCase().includes(q) || (m.text || "").toLowerCase().includes(q))
+      .sort((a, b) => b.lastSeq - a.lastSeq)
+      .slice(0, 250);
+
+    if (!rows.length) {
+      wrap.innerHTML = all.length
+        ? `<div class="empty"><b>No messages match</b>Try another tab or clear the search.</div>`
+        : `<div class="empty"><b>No messages yet</b>Send one on the left, or run a demo script. Messages show up here as they arrive.</div>`;
+      return;
+    }
+    const scroll = wrap.scrollTop;
+    wrap.innerHTML = `<table><thead><tr><th style="width:120px">Status</th><th>Message</th><th>ID</th><th>Accepted</th><th></th></tr></thead>
+      <tbody>${rows.map((m) => { const n = !seenIds.has(m.id); return rowHtml(m, n && seenIds.size > 0); }).join("")}</tbody></table>`;
+    rows.forEach((m) => seenIds.add(m.id));
+    wrap.scrollTop = scroll;
+    if (openId && messages.has(openId)) renderDrawer(messages.get(openId));
+  }
+
+  function renderCases(wrap) {
+    if (!cases.length) { wrap.innerHTML = `<div class="empty"><b>No escalation cases</b>Send a message that mentions a refund, a complaint, a human or an agent.</div>`; return; }
+    wrap.innerHTML = cases.slice().reverse().map((c) => `
+      <div class="case" data-id="${esc(c.id)}" style="cursor:pointer">
+        <div class="top"><span class="badge escalated">Case</span><span class="id">${esc(c.id)}</span><span class="muted" style="margin-left:auto">${esc(c.from)}</span></div>
+        <div>${esc(c.text)}</div>
+      </div>`).join("");
+  }
+
+  function renderDrawer(m) {
+    derive(m);
+    const ev = m.events.map((e) => {
+      const kind = subjectKind[e.subject] || "";
+      let what = e.subject, more = "";
+      if (kind === "inbound") { what = e.replayOf ? `Replayed from dead letter #${e.replayOf}` : "Accepted by ingest, stored in JetStream"; }
+      if (kind === "replies") { what = "AI reply published"; more = [e.model, e.latencyMs != null ? `${e.latencyMs} ms model time` : ""].filter(Boolean).join(" · "); }
+      if (kind === "escalation") { what = "Escalated to a person"; more = `reason: ${e.reason || "keyword"}`; }
+      if (kind === "dlq") { what = "Moved to the dead letter queue"; more = `${e.attempts || "?"} attempts · ${e.error || ""}`; }
+      return `<li class="${kind}"><div class="what">${esc(what)}</div><div class="when">${fmtTime(e.time)} · stream seq ${e.seq}${more ? " · " + esc(more) : ""}</div></li>`;
+    }).join("");
+    const canReplay = m.status === "dlq";
+    $("drawer").innerHTML = `
+      <div class="head">
+        <div>
+          <span class="badge ${m.status}">${statusLabel[m.status]}</span>
+          <div class="id" style="margin-top:8px">${esc(m.id)}</div>
+        </div>
+        <button class="x" id="closeDrawer" aria-label="Close">×</button>
+      </div>
+      <div class="body">
+        <div><div class="section-t">Customer · ${esc(m.from || "unknown")}</div><div class="bubble">${esc(m.text || "(no text)")}</div></div>
+        ${m.status === "replied" ? `<div><div class="section-t">AI reply</div><div class="bubble reply">${esc(m.outcome.reply)}</div></div>` : ""}
+        ${m.status === "dlq" ? `<div><div class="section-t">Failure</div><div class="bubble err">${esc(m.outcome.error || "unknown error")}</div></div>` : ""}
+        <div><div class="section-t">Timeline</div><ul class="timeline">${ev}</ul></div>
+        <dl class="kv">
+          <dt>Trace ID</dt><dd class="id">${esc(m.traceId || "—")}</dd>
+          <dt>End to end</dt><dd>${m.settledMs != null ? (m.settledMs / 1000).toFixed(2) + " s" : "in progress"}</dd>
+        </dl>
+        <div class="row">
+          ${m.traceId ? `<a class="btn ghost" href="${jaeger}/trace/${m.traceId}" target="_blank" rel="noopener">Open trace in Jaeger ↗</a>` : ""}
+          ${canReplay ? `<button class="btn danger" id="replayBtn" data-seq="${m.outcome.seq}">Replay from DLQ</button>` : ""}
+        </div>
+      </div>`;
+    $("closeDrawer").onclick = closeDrawer;
+    if (canReplay) $("replayBtn").onclick = (ev) => replay(ev.currentTarget);
+  }
+
+  function openDrawer(id) {
+    const m = messages.get(id); if (!m) return;
+    openId = id; renderDrawer(m);
+    $("drawer").classList.add("open"); $("scrim").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+  }
+  function closeDrawer() {
+    openId = null;
+    $("drawer").classList.remove("open"); $("scrim").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true");
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------- actions ----------
+  async function post(url, body) {
+    const r = await fetch(url, { method: "POST", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || data.message || `HTTP ${r.status}`);
+    return data;
+  }
+
+  async function send(body, btn) {
+    btn.disabled = true;
+    try {
+      const res = await post("/api/send", body);
+      if (res.rejected) toast(`${res.accepted} accepted, ${res.rejected} rejected (HTTP ${res.statuses.join(", ") || "error"})`);
+      else toast(res.accepted === 1 ? "Accepted (HTTP 202)" : `${res.accepted} messages accepted`);
+    } catch (e) { toast(`Send failed: ${e.message}`); }
+    finally { btn.disabled = false; }
+  }
+
+  async function replay(btn) {
+    btn.disabled = true;
+    try { await post(`/api/dlq/${btn.dataset.seq}/replay`); toast("Replayed to support.inbound"); }
+    catch (e) { toast(`Replay failed: ${e.message}`); btn.disabled = false; }
+  }
+
+  $("sendBtn").onclick = (e) => {
+    const text = $("text").value.trim(); const from = $("from").value.trim() || "customer@example.test";
+    if (!text) { toast("Type a message first"); return; }
+    send({ text, from }, e.currentTarget);
+  };
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("sendBtn").click(); });
+  document.querySelectorAll(".preset").forEach((b) => b.onclick = () => { $("text").value = b.dataset.text; $("text").focus(); });
+  for (const id of ["burstCount", "burstRatio"]) {
+    $(id).addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    });
+  }
+  $("burstBtn").onclick = (e) => send({
+    count: Number($("burstCount").querySelector(".on").dataset.v),
+    escalateRatio: Number($("burstRatio").querySelector(".on").dataset.v),
+  }, e.currentTarget);
+  document.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = "Copied"; }
+    catch { b.textContent = "Select it"; }
+    setTimeout(() => b.textContent = "Copy", 1400);
+  });
+  $("tabs").addEventListener("click", (e) => {
+    const t = e.target.closest(".tab"); if (!t) return;
+    filter = t.dataset.f;
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+    if (filter === "cases") loadCases();
+    dirty = true;
+  });
+  $("search").addEventListener("input", (e) => { query = e.target.value.trim(); dirty = true; });
+  // pointerdown, not click: the table redraws during bursts and a click can span two renders.
+  $("listWrap").addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("a")) return;
+    const row = e.target.closest("[data-id]"); if (row) openDrawer(row.dataset.id);
+  });
+  $("scrim").onclick = closeDrawer;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+  // ---------- live connections ----------
+  function connectFeed() {
+    const es = new EventSource("/api/events");
+    es.addEventListener("snapshot", (e) => {
+      messages.clear(); seenIds = new Set();
+      for (const ev of JSON.parse(e.data)) ingest(ev);
+      $("banner").classList.remove("show");
+      dirty = true;
+    });
+    es.addEventListener("message", (e) => ingest(JSON.parse(e.data)));
+    es.onerror = () => $("banner").classList.add("show");
+  }
+
+  async function pollState() {
+    try {
+      const r = await fetch("/api/state");
+      if (!r.ok) throw new Error();
+      renderState(await r.json());
+      $("banner").classList.remove("show");
+    } catch { $("banner").classList.add("show"); }
+    setTimeout(pollState, 1000);
+  }
+
+  async function loadCases() {
+    try { const r = await fetch("/api/cases"); if (r.ok) { cases = await r.json(); dirty = true; } } catch {}
+  }
+
+  // Redraw at most four times a second, and every second so the waiting timers tick.
+  let lastTick = 0;
+  function loop(t) {
+    if (dirty || t - lastTick > 1000) { dirty = false; lastTick = t; renderList(); }
+    setTimeout(() => requestAnimationFrame(loop), 250);
+  }
+
+  fetch("/api/config").then((r) => r.json()).then((c) => {
+    jaeger = c.jaegerUiUrl.replace(/\/+$/, ""); $("jaegerLink").href = jaeger; dirty = true;
+  }).catch(() => {});
+  connectFeed();
+  pollState();
+  loadCases(); setInterval(loadCases, 5000);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

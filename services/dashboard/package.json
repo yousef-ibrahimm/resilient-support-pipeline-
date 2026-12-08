@@ -1,0 +1,17 @@
+{
+  "name": "@resilient-support/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@nats-io/jetstream": "3.4.0",
+    "@nats-io/kv": "3.4.0",
+    "@nats-io/transport-node": "3.4.0",
+    "@resilient-support/common": "0.0.0",
+    "fastify": "^5.6.2"
+  }
+}

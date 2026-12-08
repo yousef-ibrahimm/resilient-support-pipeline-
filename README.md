@@ -44,6 +44,8 @@ docker compose ps -a
 
 The first start downloads the Ollama model. The `ollama-pull` container exits successfully once the model is available, then Compose starts the worker. Use [Jaeger](http://localhost:16686) to view traces and [GET /cases](http://localhost:3001/cases) to view recorded escalations.
 
+Open the [dashboard](http://localhost:8080) to watch the pipeline live. It shows service health, consumer state, every message with its outcome and a link to its trace, and escalation cases. It can send single messages or bursts through the ingest webhook and replay dead letters. The dashboard is an optional viewer: it reads the stream through an ephemeral ordered consumer and never touches the durable consumers, so the demos and the verifier don't depend on it.
+
 ```sh
 sh scripts/demo-kill-worker.sh
 sh scripts/demo-faults.sh retries

@@ -1,9 +1,11 @@
 import { connect, type NatsConnection } from "@nats-io/transport-node";
 
 export async function connectNats(
+  name: string,
   beforeDrain: () => Promise<void>,
 ): Promise<NatsConnection> {
   const nc = await connect({
+    name,
     servers: process.env.NATS_URL ?? "nats://nats:4222",
     waitOnFirstConnect: true,
     maxReconnectAttempts: -1,

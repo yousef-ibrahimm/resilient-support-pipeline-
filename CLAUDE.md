@@ -15,5 +15,6 @@ Rules:
 - Every service exports OTLP traces to Jaeger. Trace context is propagated manually through NATS message headers (W3C traceparent). One message = one trace across all services.
 - Worker is idempotent: check NATS KV bucket processed before processing; write the id after publishing the result, then ack.
 - Worker calls msg.working() every 10 s while waiting on Ollama.
-- Out of scope: real WhatsApp APIs, reply quality, UI, Kubernetes, Prometheus/Grafana, OTel Collector, NATS clustering. No Orbit CX branding.
+- Optional add-on: dashboard service (port 8080), a read-only live view plus send/replay actions through the real paths. It must never change the durable consumers or the guarantees above.
+- Out of scope: real WhatsApp APIs, reply quality, any other UI, Kubernetes, Prometheus/Grafana, OTel Collector, NATS clustering. No Orbit CX branding.
 - Pin all image tags. Use @nats-io/jetstream, @nats-io/kv and @nats-io/transport-node (v3 client), opossum, @opentelemetry/sdk-node with the OTLP HTTP trace exporter.

@@ -5,6 +5,7 @@ COPY common/package.json common/
 COPY services/ingest/package.json services/ingest/
 COPY services/ai-worker/package.json services/ai-worker/
 COPY services/escalation/package.json services/escalation/
+COPY services/dashboard/package.json services/dashboard/
 
 FROM workspace AS build
 RUN npm ci
